@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    container_name: blog-social-publish
+    ports:
+      - "3001:3000"
+    env_file:
+      - .env
+    networks:
+      - db-network
+    restart: unless-stopped
+
+networks:
+  db-network:
+    external: true
+    name: db-network
