@@ -17,7 +17,7 @@ export default function PollButton() {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-md bg-gray-100 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-white disabled:opacity-50"
         >
           {pending ? "Polling..." : "Poll now"}
         </button>

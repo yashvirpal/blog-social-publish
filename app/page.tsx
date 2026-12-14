@@ -18,8 +18,8 @@ export default async function Home() {
 
   return (
     <div className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
-      <h1 className="text-2xl font-semibold text-gray-900">blog-social-publish</h1>
-      <p className="mt-1 text-sm text-gray-600">
+      <h1 className="text-2xl font-semibold text-gray-100">blog-social-publish</h1>
+      <p className="mt-1 text-sm text-gray-400">
         Newsletter ingest → summary (EN/HI) → article → blog publish → video/social.
       </p>
 
@@ -28,10 +28,10 @@ export default async function Home() {
           <Link
             key={card.href}
             href={card.href}
-            className="rounded-lg border border-gray-200 bg-white p-4 hover:border-gray-300"
+            className="rounded-lg border border-gray-800 bg-gray-900 p-4 hover:border-gray-700"
           >
-            <p className="text-2xl font-semibold text-gray-900">{card.value}</p>
-            <p className="mt-1 text-sm text-gray-600">{card.label}</p>
+            <p className="text-2xl font-semibold text-gray-100">{card.value}</p>
+            <p className="mt-1 text-sm text-gray-400">{card.label}</p>
           </Link>
         ))}
       </div>

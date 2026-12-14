@@ -12,13 +12,13 @@ export default function LoginForm() {
   return (
     <form
       action={formAction}
-      className="w-full max-w-sm space-y-4 rounded-lg border border-gray-200 bg-white p-8 shadow-sm"
+      className="w-full max-w-sm space-y-4 rounded-lg border border-gray-800 bg-gray-900 p-8 shadow-sm"
     >
-      <h1 className="text-xl font-semibold text-gray-900">Sign in</h1>
+      <h1 className="text-xl font-semibold text-gray-100">Sign in</h1>
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
       <div className="space-y-1">
-        <label htmlFor="email" className="text-sm font-medium text-gray-700">
+        <label htmlFor="email" className="text-sm font-medium text-gray-300">
           Email
         </label>
         <input
@@ -27,12 +27,12 @@ export default function LoginForm() {
           type="email"
           required
           autoComplete="email"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className="w-full rounded-md border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100"
         />
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="password" className="text-sm font-medium text-gray-700">
+        <label htmlFor="password" className="text-sm font-medium text-gray-300">
           Password
         </label>
         <input
@@ -41,16 +41,16 @@ export default function LoginForm() {
           type="password"
           required
           autoComplete="current-password"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className="w-full rounded-md border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100"
         />
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-400">{error}</p>}
 
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="w-full rounded-md bg-gray-100 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-white disabled:opacity-50"
       >
         {pending ? "Signing in..." : "Sign in"}
       </button>

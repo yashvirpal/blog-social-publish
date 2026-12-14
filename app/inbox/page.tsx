@@ -11,16 +11,16 @@ export default async function InboxPage() {
   return (
     <div className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Inbox</h1>
+        <h1 className="text-2xl font-semibold text-gray-100">Inbox</h1>
         <PollButton />
       </div>
 
       <ul className="mt-6 space-y-2">
         {emails.map((email) => (
-          <li key={email.id} className="rounded-lg border border-gray-200 bg-white p-4">
+          <li key={email.id} className="rounded-lg border border-gray-800 bg-gray-900 p-4">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-gray-900">{email.subject}</p>
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+              <p className="text-sm font-medium text-gray-100">{email.subject}</p>
+              <span className="rounded-full bg-gray-800 px-2 py-0.5 text-xs text-gray-300">
                 {email.status}
               </span>
             </div>
