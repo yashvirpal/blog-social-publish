@@ -31,10 +31,14 @@ export default async function SourcesPage() {
           />
         </div>
         <div>
-          <label className="text-sm font-medium text-gray-300">Subject match (Gmail subject: query)</label>
+          <label className="text-sm font-medium text-gray-300">
+            Subject must also contain (optional — leave blank unless every email from this
+            sender needs filtering further; this is AND-ed with the sender match, so it must
+            appear in every subject line or nothing will match)
+          </label>
           <input
             name="subjectPattern"
-            placeholder="Hacker News Daily"
+            placeholder="e.g. Daily Digest (not the newsletter's name)"
             className="mt-1 w-full rounded-md border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 placeholder-gray-500"
           />
         </div>

@@ -23,8 +23,17 @@ export default async function SummariesPage() {
               </span>
             </div>
 
-            <p className="mt-2 text-sm text-gray-300">{summary.textEn}</p>
-            <p className="mt-1 text-sm text-gray-500" lang="hi">
+            {summary.mediaUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- arbitrary external newsletter image, not a known domain
+              <img
+                src={summary.mediaUrl}
+                alt=""
+                className="mt-2 max-h-64 w-full rounded-md border border-gray-800 object-contain"
+              />
+            )}
+
+            <p className="mt-2 whitespace-pre-line text-sm text-gray-300">{summary.textEn}</p>
+            <p className="mt-1 whitespace-pre-line text-sm text-gray-500" lang="hi">
               {summary.textHi}
             </p>
 

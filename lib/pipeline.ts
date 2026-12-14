@@ -1,5 +1,5 @@
 import { prisma } from "./db";
-import { fetchUnreadNewsletterEmails, markEmailAsRead } from "./gmail";
+import { fetchMatchingNewsletterEmails, markEmailAsRead } from "./gmail";
 import { getSummarizer } from "./summarizer";
 
 export interface PollResult {
@@ -12,11 +12,15 @@ export interface PollResult {
 /**
  * Stage 1 + 2 of the pipeline: pull unread newsletter emails from Gmail,
  * store each as an EmailItem, summarize it (EN + HI), then mark it read.
- * Intended to run on a schedule (see lib/scheduler.ts) or via a manual
+ * Intended to run on a schedule (see instrumentation.ts) or via a manual
  * "Poll now" trigger.
  */
 export async function pollAndSummarize(): Promise<PollResult> {
-  const emails = await fetchUnreadNewsletterEmails();
+  console.log("[pipeline] poll started");
+
+  const emails = await fetchMatchingNewsletterEmails();
+  console.log(`[pipeline] fetched ${emails.length} matching email(s)`);
+
   const seen = new Set<string>();
   const summarizer = getSummarizer();
 
@@ -31,11 +35,13 @@ export async function pollAndSummarize(): Promise<PollResult> {
 
     const existing = await prisma.emailItem.findUnique({ where: { gmailMessageId: email.gmailMessageId } });
     if (existing) {
+      console.log(`[pipeline] skip (already ingested): "${email.subject}"`);
       result.skippedDuplicates++;
       continue;
     }
 
     try {
+      console.log(`[pipeline] summarizing: "${email.subject}"`);
       const summary = await summarizer.summarize({ subject: email.subject, body: email.bodyText });
 
       await prisma.emailItem.create({
@@ -49,20 +55,25 @@ export async function pollAndSummarize(): Promise<PollResult> {
           status: "SUMMARIZED",
           readAt: new Date(),
           summary: {
-            create: { textEn: summary.en, textHi: summary.hi },
+            create: { textEn: summary.en, textHi: summary.hi, mediaUrl: email.mediaUrl },
           },
         },
       });
 
       await markEmailAsRead(email.gmailMessageId);
+      console.log(`[pipeline] stored + marked read: "${email.subject}"`);
       result.stored++;
     } catch (error) {
-      result.errors.push({
-        gmailMessageId: email.gmailMessageId,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[pipeline] failed: "${email.subject}" — ${message}`);
+      result.errors.push({ gmailMessageId: email.gmailMessageId, message });
     }
   }
+
+  console.log(
+    `[pipeline] poll finished — fetched ${result.fetched}, stored ${result.stored}, ` +
+      `skipped ${result.skippedDuplicates}, errors ${result.errors.length}`
+  );
 
   return result;
 }

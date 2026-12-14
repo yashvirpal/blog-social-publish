@@ -23,13 +23,25 @@ class StubSummarizer implements Summarizer {
   }
 }
 
+const SUMMARY_PROMPT =
+  "You summarize a tech newsletter email. Ignore boilerplate like 'view this " +
+  "email in your browser/HTML client' notices, footers, and unsubscribe text — " +
+  "summarize only the actual content. If the email bundles multiple distinct " +
+  "news items or headlines (a digest), write one bullet per item in the form " +
+  '"- <headline>: <1-2 sentence detail>", one per line — do not blend separate ' +
+  "stories into a single vague sentence. If it's about a single topic or story, " +
+  'write a short paragraph (3-5 sentences) instead. Respond with strict JSON: ' +
+  '{"en": "<English summary>", "hi": "<Hindi summary>"}. The Hindi summary must ' +
+  "be a genuine Hindi translation with the same structure (bullets stay bullets), " +
+  "not transliteration.";
+
 class OpenAISummarizer implements Summarizer {
   private client: OpenAI;
   private model: string;
 
-  constructor(apiKey: string, model = "gpt-4o-mini") {
+  constructor(apiKey: string, model?: string) {
     this.client = new OpenAI({ apiKey });
-    this.model = model;
+    this.model = model || "gpt-4o-mini";
   }
 
   async summarize({ subject, body }: { subject: string; body: string }): Promise<Summary> {
@@ -39,17 +51,8 @@ class OpenAISummarizer implements Summarizer {
       model: this.model,
       response_format: { type: "json_object" },
       messages: [
-        {
-          role: "system",
-          content:
-            "You summarize tech newsletter emails into a short, skimmable summary (3-5 sentences). " +
-            'Respond with strict JSON: {"en": "<English summary>", "hi": "<Hindi summary>"}. ' +
-            "The Hindi summary must be a genuine Hindi translation of the same summary, not transliteration.",
-        },
-        {
-          role: "user",
-          content: `Subject: ${subject}\n\nBody:\n${text}`,
-        },
+        { role: "system", content: SUMMARY_PROMPT },
+        { role: "user", content: `Subject: ${subject}\n\nBody:\n${text}` },
       ],
     });
 
@@ -63,13 +66,65 @@ class OpenAISummarizer implements Summarizer {
   }
 }
 
+/**
+ * Local model via Ollama's native /api/chat (not the OpenAI-compat route,
+ * so we can pass format: "json" and think: false reliably). Reaches the
+ * host's Ollama from inside Docker via host.docker.internal.
+ */
+class OllamaSummarizer implements Summarizer {
+  private baseUrl: string;
+  private model: string;
+
+  constructor(baseUrl: string, model: string) {
+    this.baseUrl = baseUrl.replace(/\/$/, "");
+    this.model = model;
+  }
+
+  async summarize({ subject, body }: { subject: string; body: string }): Promise<Summary> {
+    const text = body.replace(/\s+/g, " ").trim().slice(0, 12000);
+
+    const response = await fetch(`${this.baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: this.model,
+        stream: false,
+        think: false,
+        format: "json",
+        messages: [
+          { role: "system", content: SUMMARY_PROMPT },
+          { role: "user", content: `Subject: ${subject}\n\nBody:\n${text}` },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Ollama request failed (${response.status}): ${await response.text()}`);
+    }
+
+    const data = (await response.json()) as { message?: { content?: string } };
+    const raw = data.message?.content;
+    if (!raw) throw new Error("Ollama returned no content");
+
+    const parsed = JSON.parse(raw) as Partial<Summary>;
+    if (!parsed.en || !parsed.hi) throw new Error("Ollama response missing en/hi fields");
+
+    return { en: parsed.en, hi: parsed.hi };
+  }
+}
+
 let summarizer: Summarizer | undefined;
 
 export function getSummarizer(): Summarizer {
   if (summarizer) return summarizer;
 
   const provider = process.env.LLM_PROVIDER?.toLowerCase();
-  if (provider === "openai" && process.env.LLM_API_KEY) {
+  if (provider === "ollama") {
+    summarizer = new OllamaSummarizer(
+      process.env.OLLAMA_URL || "http://host.docker.internal:11434",
+      process.env.LLM_MODEL || "qwen3:8b"
+    );
+  } else if (provider === "openai" && process.env.LLM_API_KEY) {
     summarizer = new OpenAISummarizer(process.env.LLM_API_KEY, process.env.LLM_MODEL);
   } else {
     summarizer = new StubSummarizer();
