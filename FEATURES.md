@@ -11,49 +11,68 @@ publish that video to social platforms.
   stack (`../database`) instead of defining its own databases — see
   `database/README.md` for connection strings and container names
   (`db-postgres`, `db-redis`, `db-mongo`, ...).
-- Scheduled job (cron) polls email every 3–4 hours.
+- Postgres via Prisma (`prisma/schema.prisma`). Scheduled job (`node-cron`,
+  registered in `instrumentation.ts`) polls email every
+  `EMAIL_POLL_INTERVAL_HOURS`.
+- Single-user login (Auth.js Credentials provider) gates the whole portal.
 
 ## Pipeline
 
-### 1. Email ingestion
-- Poll a mailbox (IMAP, or Gmail API) every 3–4 hours.
-- Match configurable sender/subject rules to pick out newsletters
-  (e.g. Hacker News Daily, TLDR, and other tech newsletters), each tagged
-  by source.
-- Mark matched mail as read once processed.
+### 1. Email ingestion — **implemented** (Gmail API)
+- `/sources`: add/enable/disable sender+subject match rules (e.g. Hacker
+  News Daily, TLDR).
+- `/settings`: connect Gmail via OAuth2 (refresh token stored in DB, not
+  just `.env`, so it survives restarts).
+- `/inbox`: lists ingested emails; manual "Poll now" button, plus the
+  scheduled cron job, both call `lib/pipeline.ts`'s `pollAndSummarize()`,
+  which fetches unread mail matching enabled sources and marks it read
+  after it's stored.
 
-### 2. Summarization
-- Summarize each ingested email with an LLM.
-- Produce both an English and a Hindi summary.
-- Attach a GIF/image only when it adds something (not on every summary).
-- Store summary + source link + timestamps + status (new / reviewed).
+### 2. Summarization — **placeholder**
+- `lib/summarizer.ts` defines a `Summarizer` interface; the only
+  implementation today truncates the source text into EN/HI stub text
+  instead of calling an LLM. Swap in a real provider there — nothing else
+  in the pipeline needs to change.
+- `/summaries` shows each summary (EN + HI) with a "mark reviewed" action.
 
-### 3. Review
-- Portal lists summaries for the user to read.
-- User marks a summary as understood / ready to write from.
+### 3. Review — **implemented**
+- `/summaries`: mark a summary reviewed, or jump straight to writing an
+  article from it.
 
-### 4. Article authoring & publishing
-- User writes the article in the portal from the reviewed summary.
-- User picks the publish target: `yashvirpal.com` or `thecreativecoders.com`.
-- Article is pushed to that site via its publish API.
+### 4. Article authoring & publishing — **partially implemented**
+- `/articles/new` and `/articles/[id]`: write/edit an article, prefilled
+  from a summary if it came from one; pick `yashvirpal.com` or
+  `thecreativecoders.com` as the target.
+- Publish button calls `lib/blog-publisher.ts`, which POSTs a generic
+  `{title, body, status}` payload with a Bearer key to that site's
+  `*_API_URL` — a placeholder contract, not the real API shape of either
+  site. Needs `*_API_URL`/`*_API_KEY` set in `.env` and the actual
+  endpoint/payload fixed once known.
 
-### 5. Video + social publishing
-- Generate a short video from the published article.
-- Publish the video to Instagram, YouTube, and LinkedIn via their APIs.
+### 5. Video + social publishing — **not implemented**
+- An article's page has a "Queue video" action that creates `PENDING`
+  `VideoPost` rows for Instagram/YouTube/LinkedIn (tracked at `/videos`).
+  No video is actually generated and nothing is posted to any platform
+  yet — this stage is schema + UI only, waiting on a video-gen approach
+  and the three platforms' publish credentials.
 
-## Draft data model
+## Data model
 
-- `Source` — newsletter/sender config (name, match rules)
-- `EmailItem` — raw email (source_id, received_at, read_at, status)
-- `Summary` — (email_item_id, lang [en|hi], text, media_url, status)
-- `Article` — (summary_id, title, body, target_site, published_url, published_at)
-- `VideoPost` — (article_id, platform, status, posted_at, url)
+- `Source` — newsletter/sender match config (`senderPattern`,
+  `subjectPattern`, `enabled`)
+- `EmailItem` — ingested email (`gmailMessageId`, `sourceId`, `subject`,
+  `fromAddress`, `receivedAt`, `readAt`, `bodyText`, `status`)
+- `Summary` — `textEn`, `textHi`, `mediaUrl`, `status`
+- `Article` — `title`, `body`, `targetSite`, `status`, `publishedUrl`,
+  `publishedAt`
+- `VideoPost` — `articleId`, `platform`, `status`, `url`, `postedAt`
+- `GoogleAccount` — singleton row holding the Gmail OAuth refresh token
 
 ## Open questions
 
-- Email provider: Gmail API vs generic IMAP?
-- Which LLM for summarization + Hindi translation?
+- Which LLM for summarization + Hindi translation (`lib/summarizer.ts`)?
 - Video generation approach (text-to-video tool, template-based, or
   AI-assisted manual)?
-- Where credentials for the two publish-target APIs and each social
-  platform get stored/rotated.
+- The real publish API shape for yashvirpal.com and thecreativecoders.com
+  (`lib/blog-publisher.ts` currently guesses one).
+- Credentials for Instagram/YouTube/LinkedIn posting — not sourced yet.

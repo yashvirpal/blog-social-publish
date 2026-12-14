@@ -1,29 +1,40 @@
-import { auth, signOut } from "@/auth";
+import Link from "next/link";
+import { prisma } from "@/lib/db";
 
 export default async function Home() {
-  const session = await auth();
+  const [unreviewedSummaries, draftArticles, pendingVideos, sources] = await Promise.all([
+    prisma.summary.count({ where: { status: "NEW" } }),
+    prisma.article.count({ where: { status: "DRAFT" } }),
+    prisma.videoPost.count({ where: { status: { in: ["PENDING", "GENERATING"] } } }),
+    prisma.source.count({ where: { enabled: true } }),
+  ]);
+
+  const cards = [
+    { label: "Summaries to review", value: unreviewedSummaries, href: "/summaries" },
+    { label: "Draft articles", value: draftArticles, href: "/articles" },
+    { label: "Pending videos", value: pendingVideos, href: "/videos" },
+    { label: "Active sources", value: sources, href: "/sources" },
+  ];
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50">
-      <h1 className="text-2xl font-semibold text-gray-900">
-        blog-social-publish portal
-      </h1>
-      <p className="text-sm text-gray-600">
-        Signed in as {session?.user?.email}
+    <div className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
+      <h1 className="text-2xl font-semibold text-gray-900">blog-social-publish</h1>
+      <p className="mt-1 text-sm text-gray-600">
+        Newsletter ingest → summary (EN/HI) → article → blog publish → video/social.
       </p>
-      <form
-        action={async () => {
-          "use server";
-          await signOut({ redirectTo: "/login" });
-        }}
-      >
-        <button
-          type="submit"
-          className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700"
-        >
-          Sign out
-        </button>
-      </form>
+
+      <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {cards.map((card) => (
+          <Link
+            key={card.href}
+            href={card.href}
+            className="rounded-lg border border-gray-200 bg-white p-4 hover:border-gray-300"
+          >
+            <p className="text-2xl font-semibold text-gray-900">{card.value}</p>
+            <p className="mt-1 text-sm text-gray-600">{card.label}</p>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

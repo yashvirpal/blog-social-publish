@@ -1,0 +1,116 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EmailStatus {
+  NEW
+  SUMMARIZED
+  ERROR
+}
+
+enum SummaryStatus {
+  NEW
+  REVIEWED
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum TargetSite {
+  YASHVIRPAL_COM
+  THECREATIVECODERS_COM
+}
+
+enum VideoPlatform {
+  INSTAGRAM
+  YOUTUBE
+  LINKEDIN
+}
+
+enum VideoStatus {
+  PENDING
+  GENERATING
+  READY
+  POSTED
+  FAILED
+}
+
+model Source {
+  id             String      @id @default(cuid())
+  name           String
+  senderPattern  String?
+  subjectPattern String?
+  enabled        Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  emailItems     EmailItem[]
+}
+
+model EmailItem {
+  id             String      @id @default(cuid())
+  gmailMessageId String      @unique
+  sourceId       String?
+  source         Source?     @relation(fields: [sourceId], references: [id])
+  subject        String
+  fromAddress    String
+  receivedAt     DateTime
+  readAt         DateTime?
+  bodyText       String
+  status         EmailStatus @default(NEW)
+  createdAt      DateTime    @default(now())
+  summary        Summary?
+}
+
+model Summary {
+  id          String        @id @default(cuid())
+  emailItemId String        @unique
+  emailItem   EmailItem     @relation(fields: [emailItemId], references: [id])
+  textEn      String
+  textHi      String
+  mediaUrl    String?
+  status      SummaryStatus @default(NEW)
+  createdAt   DateTime      @default(now())
+  article     Article?
+}
+
+model Article {
+  id           String        @id @default(cuid())
+  summaryId    String?       @unique
+  summary      Summary?      @relation(fields: [summaryId], references: [id])
+  title        String
+  body         String
+  targetSite   TargetSite
+  status       ArticleStatus @default(DRAFT)
+  publishedUrl String?
+  publishedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  videoPosts   VideoPost[]
+}
+
+model VideoPost {
+  id        String        @id @default(cuid())
+  articleId String
+  article   Article       @relation(fields: [articleId], references: [id])
+  platform  VideoPlatform
+  status    VideoStatus   @default(PENDING)
+  url       String?
+  postedAt  DateTime?
+  createdAt DateTime      @default(now())
+}
+
+model GoogleAccount {
+  id           String   @id @default("singleton")
+  refreshToken String
+  email        String?
+  updatedAt    DateTime @updatedAt
+}
